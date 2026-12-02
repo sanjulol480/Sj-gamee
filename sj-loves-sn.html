@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sj loves sn - Block Crush</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{min-height:100%}
+body{background:#1d1636;color:#fff;font-family:system-ui,sans-serif;display:flex;justify-content:center;user-select:none;-webkit-user-select:none}
+#app{width:min(100vw,430px,62vh + 40px);min-width:300px;padding:16px;display:flex;flex-direction:column;gap:14px;align-items:center}
+#intro{position:fixed;inset:0;background:#1d1636;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;z-index:5;text-align:center;padding:16px}
+#intro h1{font-size:clamp(2.4rem,12vw,4.5rem);color:#ff6b9d;animation:beat 1.2s ease-in-out infinite}
+#heart{font-size:4rem}
+@keyframes beat{50%{transform:scale(1.08)}}
+button{font:700 1.1rem system-ui;background:#ff6b9d;color:#1d1636;border:0;border-radius:99px;padding:12px 34px;cursor:pointer}
+header{width:100%;display:flex;justify-content:space-between;font-weight:700}
+h2{color:#ff6b9d;font-size:1.2rem}
+#board{width:100%;display:grid;grid-template-columns:repeat(8,1fr);gap:3px;background:#120d24;padding:6px;border-radius:10px;touch-action:none}
+.c{aspect-ratio:1;background:#2c234d;border-radius:4px}
+.f,.p i{box-shadow:inset 0 3px #fff6,inset 0 -3px #0005}
+.ghost{opacity:.5}
+.boom{animation:boom .35s}
+@keyframes boom{0%{background:#fff;transform:scale(1.15)}100%{transform:scale(1)}}
+#tray{width:100%;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.slot{height:110px;display:flex;align-items:center;justify-content:center;touch-action:none;cursor:grab}
+.p{display:grid;gap:2px;pointer-events:none}
+.p i{width:18px;height:18px;border-radius:3px}
+#drag{position:fixed;pointer-events:none;z-index:4}
+#over{position:fixed;inset:0;background:#1d1636ee;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center;z-index:3}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div id="intro"><div id="heart">💖</div><h1>Sj loves sn</h1><button id="play">Play</button></div>
+<div id="app">
+<h2>Sj loves sn 💖</h2>
+<header><span>Score: <span id="score">0</span></span><span>Best: <span id="best">0</span></span></header>
+<div id="board"></div>
+<div id="tray"></div>
+<p>Block ko drag karke board pe rakho. Poori line bharo aur crush karo!</p>
+</div>
+<div id="over" hidden><h1>Game Over</h1><p id="final"></p><button id="again">Phir se khelo</button></div>
+<script>
+const N=8,$=id=>document.getElementById(id);
+const SHAPES=["1","11","1/1","111","1/1/1","1111","1/1/1/1","11/11","111/111/111","10/11","01/11","11/10","11/01","100/100/111","001/001/111","111/010","010/111","110/011","011/110","111/111"];
+const COLORS=["#ff6b9d","#ffd166","#06d6a0","#4cc9f0","#b388ff","#ff924c"];
+let grid,pieces,score,drag=null,best=0;
+try{best=+localStorage.getItem("sjsn-best")||0}catch(e){}
+const cells=[...Array(N*N)].map(()=>$("board").appendChild(document.createElement("div")));
+const rand=a=>a[Math.random()*a.length|0];
+function make(){return{s:rand(SHAPES).split("/").map(r=>[...r].map(Number)),c:rand(COLORS)}}
+function fits(p,r,c){return p.s.every((row,y)=>row.every((v,x)=>!v||(r+y>=0&&c+x>=0&&r+y<N&&c+x<N&&!grid[(r+y)*N+c+x])))}
+function draw(){cells.forEach((e,i)=>{e.className="c"+(grid[i]?" f":"");e.style.background=grid[i]||""});$("score").textContent=score;$("best").textContent=best}
+function pieceEl(p,size){const d=document.createElement("div");d.className="p";d.style.gridTemplateColumns=`repeat(${p.s[0].length},${size}px)`;
+p.s.flat().forEach(v=>{const i=document.createElement("i");i.style.width=i.style.height=size+"px";if(v)i.style.background=p.c;else i.style.visibility="hidden";d.appendChild(i)});return d}
+function tray(){$("tray").innerHTML="";pieces.forEach((p,n)=>{const s=document.createElement("div");s.className="slot";if(p){s.appendChild(pieceEl(p,17));s.onpointerdown=e=>start(e,n)}$("tray").appendChild(s)})}
+function start(e,n){if(drag)return;e.preventDefault();const p=pieces[n],size=cells[0].getBoundingClientRect().width,el=pieceEl(p,size);el.id="drag";el.style.gap="3px";document.body.appendChild(el);
+drag={n,p,el,size,lift:e.pointerType==="mouse"?0:80,slot:e.currentTarget,at:null};e.currentTarget.style.opacity=.25;move(e)}
+function move(e){if(!drag)return;const{el,p,size,lift}=drag,w=el.offsetWidth,h=el.offsetHeight,x=e.clientX-w/2,y=e.clientY-h/2-lift;el.style.left=x+"px";el.style.top=y+"px";
+const b=cells[0].getBoundingClientRect(),step=size+3,c=Math.round((x-b.left)/step),r=Math.round((y-b.top)/step);draw();drag.at=null;
+if(fits(p,r,c)){drag.at=[r,c];p.s.forEach((row,dy)=>row.forEach((v,dx)=>{if(v){const q=cells[(r+dy)*N+c+dx];q.classList.add("ghost");q.style.background=p.c}}))}}
+function end(e){if(!drag)return;const d=drag;drag=null;d.el.remove();d.slot.style.opacity=1;if(d.at&&e.type==="pointerup")place(d.n,...d.at);else draw()}
+function place(n,r,c){const p=pieces[n];p.s.forEach((row,y)=>row.forEach((v,x)=>{if(v){grid[(r+y)*N+c+x]=p.c;score+=1}}));
+const idx=[...Array(N).keys()],lines=[];idx.forEach(a=>{const row=idx.map(b=>a*N+b),col=idx.map(b=>b*N+a);if(row.every(i=>grid[i]))lines.push(row);if(col.every(i=>grid[i]))lines.push(col)});
+const gone=new Set(lines.flat());gone.forEach(i=>grid[i]=null);score+=lines.length*lines.length*10;
+pieces[n]=null;if(pieces.every(q=>!q))pieces=[make(),make(),make()];
+if(score>best){best=score;try{localStorage.setItem("sjsn-best",best)}catch(e){}}
+draw();gone.forEach(i=>cells[i].classList.add("boom"));tray();
+const can=pieces.some(q=>q&&cells.some((_,i)=>fits(q,i/N|0,i%N)));if(!can){$("final").textContent="Score: "+score;$("over").hidden=false}}
+function reset(){grid=Array(N*N).fill(null);pieces=[make(),make(),make()];score=0;$("over").hidden=true;draw();tray()}
+addEventListener("pointermove",move);addEventListener("pointerup",end);addEventListener("pointercancel",end);
+$("play").onclick=()=>$("intro").hidden=true;$("again").onclick=reset;
+reset();
+</script>
+</body>
+</html>
